@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import TaskListView from '../components/app/TaskListView.jsx';
 import KanbanBoard from '../components/app/KanbanBoard.jsx';
 import TaskFormModal from '../components/app/TaskFormModal.jsx';
@@ -56,7 +56,11 @@ function Tasks() {
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing,   setEditing]   = useState(null);
-  const [taskToDelete, setTaskToDelete] = useState(null);
+  const [taskToDeleteId, setTaskToDeleteId] = useState(null);
+  const taskToDelete = useMemo(
+    () => tasks.find((t) => t.id === taskToDeleteId) ?? null,
+    [tasks, taskToDeleteId],
+  );
 
   /* ── Derived: filtered tasks using filter() and find() ───────────── */
   const filtered = useMemo(() => {
@@ -81,20 +85,20 @@ function Tasks() {
     setModalOpen(true);
   }
 
-  function openEdit(task) {
+  // useCallback => stable function identities, so React.memo on TaskCard/KanbanColumn works
+  const openEdit = useCallback((task) => {
     setEditing(task);
     setModalOpen(true);
-  }
+  }, []);
 
-  function handleDeletePrompt(id) {
-    const task = tasks.find((t) => t.id === id);
-    if (task) setTaskToDelete(task);
-  }
+  const handleDeletePrompt = useCallback((id) => {
+    setTaskToDeleteId(id);
+  }, []);
 
   function confirmDelete() {
     if (taskToDelete) {
       deleteTask(taskToDelete.id);
-      setTaskToDelete(null);
+      setTaskToDeleteId(null);
     }
   }
 
@@ -107,9 +111,10 @@ function Tasks() {
     setEditing(null);
   }
 
-  function handleStatusChange(taskId, newStatus) {
-    updateTaskStatus(taskId, newStatus);
-  }
+  const handleStatusChange = useCallback(
+    (taskId, newStatus) => updateTaskStatus(taskId, newStatus),
+    [updateTaskStatus],
+  );
 
   function clearFilters() {
     setSearch('');
@@ -266,7 +271,7 @@ function Tasks() {
       {/* ── Delete Confirmation Modal ───────────────────────────────── */}
       <Modal
         isOpen={Boolean(taskToDelete)}
-        onClose={() => setTaskToDelete(null)}
+        onClose={() => setTaskToDeleteId(null)}
         title="Delete Task"
         size="sm"
       >
@@ -288,7 +293,7 @@ function Tasks() {
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#132A1D]/8 mt-2">
             <button
               type="button"
-              onClick={() => setTaskToDelete(null)}
+              onClick={() => setTaskToDeleteId(null)}
               className="font-inter font-semibold text-xs text-[#132A1D]/60 hover:text-[#132A1D] px-4 py-2.5 rounded-xl hover:bg-[#132A1D]/5 transition-colors cursor-pointer"
             >
               Cancel

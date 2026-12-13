@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { initialProjects } from '../data/projects.js';
 import { initialTasks } from '../data/tasks.js';
 import { uid } from '../utils/helpers.js';
@@ -16,6 +16,13 @@ export function ProjectProvider({ children }) {
   const [projects, setProjects] = useState(initialProjects);
   const [tasks, setTasks] = useState(initialTasks);
   const { showToast } = useToast();
+
+  // Latest-value refs: lets callbacks stay referentially stable (useCallback)
+  // while still reading fresh state. Stable callbacks => React.memo children skip re-render.
+  const projectsRef = useRef(projects);
+  const tasksRef = useRef(tasks);
+  projectsRef.current = projects;
+  tasksRef.current = tasks;
 
   /* ── Project CRUD Operations ────────────────────────────────────── */
 
@@ -117,42 +124,47 @@ export function ProjectProvider({ children }) {
     return newTask;
   }
 
-  function updateTask(id, updatedData) {
+  const updateTask = useCallback((id, updatedData) => {
     setTasks((prev) =>
       prev.map((t) => (t.id === id ? { ...t, ...updatedData } : t))
     );
-  }
+  }, []);
 
-  function updateTaskStatus(id, newStatus) {
+  const updateTaskStatus = useCallback((id, newStatus) => {
     setTasks((prev) =>
       prev.map((t) => (t.id === id ? { ...t, status: newStatus } : t))
     );
-  }
+  }, []);
 
-  function deleteTask(id) {
-    const removed = tasks.find((t) => t.id === id);
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-    showToast(`Task "${removed?.title ?? ''}" deleted`, { tone: 'info' });
-  }
-
-  return (
-    <ProjectContext.Provider
-      value={{
-        projects,
-        tasks,
-        addProject,
-        updateProject,
-        deleteProject,
-        getProjectById,
-        addTask,
-        updateTask,
-        updateTaskStatus,
-        deleteTask,
-      }}
-    >
-      {children}
-    </ProjectContext.Provider>
+  const deleteTask = useCallback(
+    (id) => {
+      const removed = tasksRef.current.find((t) => t.id === id);
+      setTasks((prev) => prev.filter((t) => t.id !== id));
+      showToast(`Task "${removed?.title ?? ''}" deleted`, { tone: 'info' });
+    },
+    [showToast],
   );
+
+  // Memoize the context value: consumers only re-render when projects/tasks actually change,
+  // not every time ProjectProvider re-renders for unrelated reasons.
+  const value = useMemo(
+    () => ({
+      projects,
+      tasks,
+      addProject,
+      updateProject,
+      deleteProject,
+      getProjectById,
+      addTask,
+      updateTask,
+      updateTaskStatus,
+      deleteTask,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [projects, tasks, updateTask, updateTaskStatus, deleteTask],
+  );
+
+  return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }
 
 export function useProjects() {
