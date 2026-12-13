@@ -5,6 +5,7 @@ import Dropdown from '../components/ui/Dropdown.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { debounce } from '../utils/helpers.js';
+import { GITHUB_API_URL } from '../config/env.js';
 
 const PER_PAGE = 8;
 const SORT_OPTIONS = [
@@ -68,7 +69,7 @@ function GitHubExplorer() {
     setErrorMsg('');
     try {
       const res = await fetch(
-        `https://api.github.com/search/users?q=${encodeURIComponent(q)}&per_page=${PER_PAGE}&page=${pageNum}`,
+        `${GITHUB_API_URL}/search/users?q=${encodeURIComponent(q)}&per_page=${PER_PAGE}&page=${pageNum}`,
         { signal: controller.signal },
       );
       if (!res.ok) {
@@ -103,7 +104,7 @@ function GitHubExplorer() {
     setProfileStatus('loading');
     setProfile(null);
     try {
-      const res = await fetch(`https://api.github.com/users/${user.login}`);
+      const res = await fetch(`${GITHUB_API_URL}/users/${user.login}`);
       if (!res.ok) throw new Error('Could not load profile.');
       const data = await res.json();
       setProfile(data);
@@ -115,15 +116,15 @@ function GitHubExplorer() {
 
   // ── Favorites: local CRUD (create/delete) with toast feedback ──────────
   function toggleFavorite(user) {
-    setFavorites((prev) => {
-      const exists = prev.some((f) => f.id === user.id);
-      if (exists) {
-        showToast(`Removed ${user.login} from favorites`, { tone: 'info' });
-        return prev.filter((f) => f.id !== user.id);
-      }
+    // Side effects (toast) must NOT live inside a setState updater - React may run updaters twice.
+    const exists = favorites.some((f) => f.id === user.id);
+    if (exists) {
+      setFavorites((prev) => prev.filter((f) => f.id !== user.id));
+      showToast(`Removed ${user.login} from favorites`, { tone: 'info' });
+    } else {
+      setFavorites((prev) => [...prev, user]);
       showToast(`Added ${user.login} to favorites`, { tone: 'success' });
-      return [...prev, user];
-    });
+    }
   }
   const isFavorite = (id) => favorites.some((f) => f.id === id);
 

@@ -38,7 +38,7 @@ function IconCalendar() {
 /**
  * TaskCard — Soft-3D elevated task card with priority indicator, assignee badge, and hover controls.
  */
-function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
+function TaskCard({ task, onEdit, onDelete, onStatusChange, draggable = false, onDragStart, onDragEnd, isDragging = false }) {
   const { id, title, projectName, assignee, priority, deadline, status } = task;
 
   const STATUSES = ['To Do', 'In Progress', 'Done'];
@@ -53,7 +53,11 @@ function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
 
   return (
     <article
-      className="group relative bg-white rounded-2xl p-4 flex flex-col gap-3 border border-[#132A1D]/8 shadow-[0_3px_12px_-2px_rgba(19,42,29,0.06),0_1px_3px_rgba(19,42,29,0.04)] hover:-translate-y-1 hover:shadow-[0_10px_25px_-4px_rgba(19,42,29,0.12),0_2px_8px_rgba(19,42,29,0.06)] transition-all duration-200 overflow-hidden"
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      data-testid={`task-card-${id}`}
+      className={`${draggable ? 'cursor-grab active:cursor-grabbing ' : ''}${isDragging ? 'opacity-40 ' : ''}group relative bg-white rounded-2xl p-4 flex flex-col gap-3 border border-[#132A1D]/8 shadow-[0_3px_12px_-2px_rgba(19,42,29,0.06),0_1px_3px_rgba(19,42,29,0.04)] hover:-translate-y-1 hover:shadow-[0_10px_25px_-4px_rgba(19,42,29,0.12),0_2px_8px_rgba(19,42,29,0.06)] transition-all duration-200 overflow-hidden`}
       aria-label={`Task: ${title}`}
     >
       {/* Top subtle surface highlight */}
@@ -141,4 +145,5 @@ function TaskCard({ task, onEdit, onDelete, onStatusChange }) {
   );
 }
 
-export default TaskCard;
+// React.memo: skip re-render unless this card's props actually changed
+export default React.memo(TaskCard);

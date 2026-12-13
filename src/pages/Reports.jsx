@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import StatCard from '../components/app/StatCard.jsx';
 import ProgressBar from '../components/ui/ProgressBar.jsx';
 import { initialTeam } from '../data/team.js';
 import { useProjects } from '../context/ProjectContext.jsx';
+import { computeTaskStats } from '../utils/calculations.js';
 
 /* ─── Pure SVG Donut Chart ───────────────────────────────────────── */
 function DonutChart({ segments, size = 130, strokeWidth = 18 }) {
@@ -45,29 +46,27 @@ function Reports() {
   const { projects, tasks } = useProjects();
   const team = initialTeam;
 
-  /* ── Derived statistics from central data ───────────────────────── */
-  const totalTasks     = tasks.length;
-  const doneTasks      = tasks.filter((t) => t.status === 'Done').length;
-  const inProgTasks    = tasks.filter((t) => t.status === 'In Progress').length;
-  const todoTasks      = tasks.filter((t) => t.status === 'To Do');
-  const highPriority   = tasks.filter((t) => t.priority === 'High').length;
+  /* ── Derived statistics (memoized: recomputed only when tasks/projects change) ── */
+  const stats = useMemo(() => computeTaskStats(tasks, projects), [tasks, projects]);
+  const { totalTasks, doneTasks, inProgTasks, highPriority, avgProgress } = stats;
 
-  const avgProgress = Math.round(
-    projects.reduce((s, p) => s + (p.progress || 0), 0) / (projects.length || 1)
+  const STATUS_SEG = useMemo(
+    () => [
+      { label: 'Done',        value: stats.doneTasks,   color: '#3FA66B' },
+      { label: 'In Progress', value: stats.inProgTasks, color: '#F5B833' },
+      { label: 'To Do',       value: stats.todoCount,   color: '#F2685A' },
+    ],
+    [stats],
   );
 
-  /* ── Segments for visualizations ────────────────────────────────── */
-  const STATUS_SEG = [
-    { label: 'Done',        value: doneTasks,   color: '#3FA66B' },
-    { label: 'In Progress', value: inProgTasks, color: '#F5B833' },
-    { label: 'To Do',       value: todoTasks.length, color: '#F2685A' },
-  ];
-
-  const PRIORITY_SEG = [
-    { label: 'High',   value: highPriority,                                          color: '#F2685A' },
-    { label: 'Medium', value: tasks.filter((t) => t.priority === 'Medium').length, color: '#F5B833' },
-    { label: 'Low',    value: tasks.filter((t) => t.priority === 'Low').length,    color: '#3FA66B' },
-  ];
+  const PRIORITY_SEG = useMemo(
+    () => [
+      { label: 'High',   value: stats.highPriority,   color: '#F2685A' },
+      { label: 'Medium', value: stats.mediumPriority, color: '#F5B833' },
+      { label: 'Low',    value: stats.lowPriority,    color: '#3FA66B' },
+    ],
+    [stats],
+  );
 
   return (
     <div className="p-5 sm:p-7 lg:p-9 space-y-8 max-w-7xl mx-auto">
