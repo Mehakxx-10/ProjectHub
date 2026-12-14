@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Landing from './pages/Landing.jsx';
 import AppLayout from './components/layout/AppLayout.jsx';
@@ -6,26 +6,62 @@ import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ProjectProvider } from './context/ProjectContext.jsx';
+import { IS_PROD } from './config/env.js';
 
 /*
- * Code splitting: every page below becomes its own JS chunk that is downloaded
- * only when the user first visits that route (React.lazy + dynamic import()).
+ * Code splitting: every page below becomes its own JS chunk (React.lazy + dynamic import()).
  * Landing stays eager because it is the first page most visitors see.
+ * Loaders are kept in one object so we can ALSO prefetch them (see usePrefetchPages).
  */
-const Register       = lazy(() => import('./pages/Register.jsx'));
-const Login          = lazy(() => import('./pages/Login.jsx'));
-const Dashboard      = lazy(() => import('./pages/Dashboard.jsx'));
-const Projects       = lazy(() => import('./pages/Projects.jsx'));
-const ProjectDetails = lazy(() => import('./pages/ProjectDetails.jsx'));
-const Tasks          = lazy(() => import('./pages/Tasks.jsx'));
-const Team           = lazy(() => import('./pages/Team.jsx'));
-const Calendar       = lazy(() => import('./pages/Calendar.jsx'));
-const Reports        = lazy(() => import('./pages/Reports.jsx'));
-const Notifications  = lazy(() => import('./pages/Notifications.jsx'));
-const Settings       = lazy(() => import('./pages/Settings.jsx'));
-const Profile        = lazy(() => import('./pages/Profile.jsx'));
-const GitHubExplorer = lazy(() => import('./pages/GitHubExplorer.jsx'));
-const NotFound       = lazy(() => import('./pages/NotFound.jsx'));
+const pageLoaders = {
+  Register:       () => import('./pages/Register.jsx'),
+  Login:          () => import('./pages/Login.jsx'),
+  Dashboard:      () => import('./pages/Dashboard.jsx'),
+  Projects:       () => import('./pages/Projects.jsx'),
+  ProjectDetails: () => import('./pages/ProjectDetails.jsx'),
+  Tasks:          () => import('./pages/Tasks.jsx'),
+  Team:           () => import('./pages/Team.jsx'),
+  Calendar:       () => import('./pages/Calendar.jsx'),
+  Reports:        () => import('./pages/Reports.jsx'),
+  Notifications:  () => import('./pages/Notifications.jsx'),
+  Settings:       () => import('./pages/Settings.jsx'),
+  Profile:        () => import('./pages/Profile.jsx'),
+  GitHubExplorer: () => import('./pages/GitHubExplorer.jsx'),
+  NotFound:       () => import('./pages/NotFound.jsx'),
+};
+
+const Register       = lazy(pageLoaders.Register);
+const Login          = lazy(pageLoaders.Login);
+const Dashboard      = lazy(pageLoaders.Dashboard);
+const Projects       = lazy(pageLoaders.Projects);
+const ProjectDetails = lazy(pageLoaders.ProjectDetails);
+const Tasks          = lazy(pageLoaders.Tasks);
+const Team           = lazy(pageLoaders.Team);
+const Calendar       = lazy(pageLoaders.Calendar);
+const Reports        = lazy(pageLoaders.Reports);
+const Notifications  = lazy(pageLoaders.Notifications);
+const Settings       = lazy(pageLoaders.Settings);
+const Profile        = lazy(pageLoaders.Profile);
+const GitHubExplorer = lazy(pageLoaders.GitHubExplorer);
+const NotFound       = lazy(pageLoaders.NotFound);
+
+/**
+ * usePrefetchPages — once the first screen is ready and the browser is idle, download all other
+ * page chunks in the background. Later navigation then finds them in cache (no "Loading…" flash),
+ * while the first load still stays small. Only runs in the production build.
+ */
+function usePrefetchPages() {
+  useEffect(() => {
+    if (!IS_PROD) return undefined;
+    const run = () => Object.values(pageLoaders).forEach((load) => load().catch(() => {}));
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(run, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+}
 
 function PageLoader() {
   return (
@@ -39,6 +75,8 @@ function PageLoader() {
  * App — routing shell with AuthProvider and centralized ProjectProvider.
  */
 function App() {
+  usePrefetchPages();
+
   return (
     <AuthProvider>
       <ProjectProvider>
