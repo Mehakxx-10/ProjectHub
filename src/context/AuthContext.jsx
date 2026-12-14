@@ -1,14 +1,43 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 const AuthContext = createContext(null);
 
+const REGISTERED_KEY = 'projecthub:registeredUser';
+const SESSION_KEY = 'projecthub:currentUser';
+
+/** Safe localStorage helpers: never crash if storage is blocked or the JSON is corrupted. */
+function readStored(key) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage unavailable (private mode / quota) - app still works for this session */
+  }
+}
+
 /**
- * AuthProvider — Pure frontend state-based authentication for ProjectHub (CA1).
- * In-memory only: No backend, no Firebase, no database, no localStorage.
+ * AuthProvider — Pure frontend authentication for ProjectHub (no backend).
+ * The registered account and login session are saved in localStorage, so a page
+ * refresh no longer logs the user out or forces them to register again.
+ * NOTE: demo only - a real app must never store passwords in the browser.
  */
 export function AuthProvider({ children }) {
-  const [registeredUser, setRegisteredUser] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
+  // Lazy initialisers read localStorage ONCE, synchronously, before the first render.
+  // (So ProtectedRoute already knows the user is logged in - no redirect flash.)
+  const [registeredUser, setRegisteredUser] = useState(() => readStored(REGISTERED_KEY));
+  const [currentUser, setCurrentUser] = useState(() => readStored(SESSION_KEY));
+
+  useEffect(() => writeStored(REGISTERED_KEY, registeredUser), [registeredUser]);
+  useEffect(() => writeStored(SESSION_KEY, currentUser), [currentUser]);
 
   const isRegistered = Boolean(registeredUser);
   const isAuthenticated = Boolean(currentUser);

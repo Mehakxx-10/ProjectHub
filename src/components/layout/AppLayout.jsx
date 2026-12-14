@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -40,6 +40,17 @@ function IconSearch() {
       <circle cx="7" cy="7" r="5" />
       <path d="M11 11l3.5 3.5" />
     </svg>
+  );
+}
+
+/** Shown inside the content area only while a lazy page chunk loads (sidebar + header stay put). */
+function ContentLoader() {
+  return (
+    <div className="p-8 space-y-4" role="status" aria-live="polite" aria-label="Loading page">
+      <div className="h-8 w-48 rounded-xl bg-[#132A1D]/8 animate-pulse" />
+      <div className="h-32 rounded-2xl bg-[#132A1D]/5 animate-pulse" />
+      <div className="h-32 rounded-2xl bg-[#132A1D]/5 animate-pulse" />
+    </div>
   );
 }
 
@@ -174,7 +185,9 @@ function AppLayout() {
           className="flex-1 overflow-y-auto"
           style={{ background: '#F8F4EA' }}
         >
-          <Outlet />
+          <Suspense fallback={<ContentLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
